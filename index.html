@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>테마 지원 계산기</title>
+    <style>
+        /* 기본(라이트) 테마 변수 설정 */
+        :root {
+            --bg-color: #f0f2f5;
+            --calc-bg: #ffffff;
+            --text-color: #333333;
+            --btn-bg: #f8f9fa;
+            --btn-text: #333333;
+            --btn-hover: #e2e6ea;
+            --btn-operator-bg: #ff9500;
+            --btn-operator-text: #ffffff;
+            --btn-equals-bg: #34c759;
+            --shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        /* 다크 모드 테마 변수 설정 */
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --calc-bg: #1e1e1e;
+            --text-color: #ffffff;
+            --btn-bg: #2c2c2c;
+            --btn-text: #ffffff;
+            --btn-hover: #3d3d3d;
+            --btn-operator-bg: #ff9f0a;
+            --btn-operator-text: #ffffff;
+            --btn-equals-bg: #30d158;
+            --shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        /* 전역 스타일 */
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* 계산기 컨테이너 */
+        .calculator {
+            background-color: var(--calc-bg);
+            padding: 20px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            width: 320px;
+            transition: background-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* 테마 토글 버튼 */
+        .header {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 15px;
+        }
+
+        #theme-toggle {
+            background: none;
+            border: none;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 50%;
+            transition: transform 0.2s ease;
+        }
+        
+        #theme-toggle:hover {
+            transform: scale(1.1);
+        }
+
+        /* 디스플레이 (결과창) */
+        .display {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-size: 2.5rem;
+            text-align: right;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            transition: background-color 0.3s ease;
+        }
+
+        /* 버튼 그리드 레이아웃 */
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .btn {
+            background-color: var(--btn-bg);
+            color: var(--btn-text);
+            border: none;
+            font-size: 1.5rem;
+            padding: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+
+        .btn:hover {
+            background-color: var(--btn-hover);
+        }
+
+        .btn.operator {
+            background-color: var(--btn-operator-bg);
+            color: var(--btn-operator-text);
+        }
+
+        .btn.operator:hover {
+            filter: brightness(1.1);
+        }
+
+        .btn.clear {
+            grid-column: span 3;
+            background-color: #ff3b30;
+            color: white;
+        }
+
+        .btn.clear:hover {
+            background-color: #ff453a;
+        }
+
+        .btn.equals {
+            background-color: var(--btn-equals-bg);
+            color: white;
+            grid-column: span 2;
+        }
+
+        .btn.equals:hover {
+            filter: brightness(1.1);
+        }
+
+        .btn.zero {
+            grid-column: span 2;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        <div class="header">
+            <button id="theme-toggle" title="테마 변경">🌙</button>
+        </div>
+        <div class="display" id="display">0</div>
+        <div class="buttons">
+            <button class="btn clear" onclick="clearDisplay()">C</button>
+            <button class="btn operator" onclick="appendOperator('/')">÷</button>
+            
+            <button class="btn" onclick="appendNumber('7')">7</button>
+            <button class="btn" onclick="appendNumber('8')">8</button>
+            <button class="btn" onclick="appendNumber('9')">9</button>
+            <button class="btn operator" onclick="appendOperator('*')">×</button>
+            
+            <button class="btn" onclick="appendNumber('4')">4</button>
+            <button class="btn" onclick="appendNumber('5')">5</button>
+            <button class="btn" onclick="appendNumber('6')">6</button>
+            <button class="btn operator" onclick="appendOperator('-')">-</button>
+            
+            <button class="btn" onclick="appendNumber('1')">1</button>
+            <button class="btn" onclick="appendNumber('2')">2</button>
+            <button class="btn" onclick="appendNumber('3')">3</button>
+            <button class="btn operator" onclick="appendOperator('+')">+</button>
+            
+            <button class="btn zero" onclick="appendNumber('0')">0</button>
+            <button class="btn" onclick="appendNumber('.')">.</button>
+            <button class="btn equals" onclick="calculate()">=</button>
+        </div>
+    </div>
+
+    <script>
+        const display = document.getElementById('display');
+        let currentInput = '0';
+        let isNewCalculation = true; // 새 계산 여부 플래그
+
+        // 디스플레이 업데이트
+        function updateDisplay() {
+            // 화면에 표시할 때는 기호를 보기 좋게 변환
+            let displayText = currentInput.replace(/\*/g, '×').replace(/\//g, '÷');
+            display.innerText = displayText;
+        }
+
+        // 숫자 입력
+        function appendNumber(number) {
+            if (currentInput === '0' || isNewCalculation) {
+                currentInput = number;
+                isNewCalculation = false;
+            } else {
+                currentInput += number;
+            }
+            updateDisplay();
+        }
+
+        // 연산자 입력
+        function appendOperator(operator) {
+            // 마지막 입력이 연산자나 소수점이면 덮어쓰기
+            if (/[+\-*/.]$/.test(currentInput)) {
+                currentInput = currentInput.slice(0, -1) + operator;
+            } else {
+                currentInput += operator;
+            }
+            isNewCalculation = false;
+            updateDisplay();
+        }
+
+        // 초기화 (C 버튼)
+        function clearDisplay() {
+            currentInput = '0';
+            isNewCalculation = true;
+            updateDisplay();
+        }
+
+        // 계산 실행 (= 버튼)
+        function calculate() {
+            try {
+                // eval()을 사용한 간단한 계산 로직 (웹앱 수준에서 허용)
+                let result = eval(currentInput);
+                
+                // 소수점 처리 (소수점 8자리까지 반올림하여 부동소수점 오류 방지)
+                result = Math.round(result * 100000000) / 100000000;
+                
+                currentInput = String(result);
+            } catch (error) {
+                currentInput = 'Error';
+            }
+            isNewCalculation = true;
+            updateDisplay();
+        }
+
+        // 🌙/☀️ 테마 토글 로직
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        themeToggleBtn.addEventListener('click', () => {
+            const htmlElement = document.documentElement;
+            
+            if (htmlElement.getAttribute('data-theme') === 'dark') {
+                htmlElement.removeAttribute('data-theme');
+                themeToggleBtn.innerText = '🌙'; // 라이트 모드로 돌아갔으므로 달 아이콘
+            } else {
+                htmlElement.setAttribute('data-theme', 'dark');
+                themeToggleBtn.innerText = '☀️'; // 다크 모드이므로 해 아이콘
+            }
+        });
+    </script>
+</body>
+</html>
